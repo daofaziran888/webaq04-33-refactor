@@ -12,10 +12,22 @@
 ```text
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端（唯一运行单元）
-│   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/Overview.vue            运营概览（路由级懒加载）
+│   ├── src/views/CrossModulePanel.vue    跨模块数据流（路由级懒加载）
+│   ├── src/views/workbench/              共享工作台（路由级懒加载独立 chunk）
+│   │   ├── WorkbenchView.vue             按模块选择通用/巡线报告/故障定位工作台
+│   │   ├── WorkbenchShell.vue            各页共用的字段、筛选、表格、登记与导出骨架
+│   │   ├── components/                   表头/统计卡/筛选条/表格/登记弹窗/页脚
+│   │   ├── useWorkbench.ts               收拢的工作台页面操作（单一实现）
+│   │   ├── GenericWorkbench.vue          其余 16 个模块的通用工作台
+│   │   ├── ReportWorkbench.vue           巡线报告：确认依据与故障受理核对
+│   │   └── FaultWorkbench.vue            故障定位：来源辨认、报告核查补齐
+│   ├── src/api/local-service.ts          共享读服务：元数据/筛选/列表/导出/概览
+│   ├── src/api/workbench-service.ts      工作台写服务：登记/动作流转/报告→故障受理
+│   ├── src/domain/report-intake.ts       报告受理边界纯逻辑（仅已确认报告可受理）
 │   ├── src/domain/           每个模块独立数据计算与状态逻辑
-│   ├── src/api/local-service.ts   本地数据服务：列表、筛选、动作流转、导出
 │   ├── src/data/             模块元数据 / 示例数据 / localStorage 持久化
+│   ├── e2e/                  零依赖 CDP 端到端核验（系统 Chromium，npm run e2e）
 │   └── vite.config.ts        dev server 配置（open: false，无 /api 代理）
 ├── .gitignore
 └── docker-compose.yml
@@ -63,10 +75,28 @@ npm run build
 
 ## 约定
 
-- 所有模块共享 `frontend/src/views/WorkbenchView.vue|tsx`，读写统一走
-  `frontend/src/api/local-service.ts`。
+- 路由按页面懒加载：冷载运营概览只拉取概览所需 chunk，工作台与跨模块面板按需加载，
+  书签路径（如 `/fault`、`/report`）保持不变。
+- 工作台共用 `src/views/workbench/` 的骨架组件与 `useWorkbench`，页面操作只有一份实现；
+  读取统一走 `src/api/local-service.ts`，登记、动作流转与跨模块受理走
+  `src/api/workbench-service.ts`。
 - 字段、状态、动作与流转目标集中在 `frontend/src/data/modules.ts`；示例数据在
   `frontend/src/data/seed.ts`。
-- 状态流转由 `local-service.ts` 统一落盘，模块级字段校验和动作规则在
-  `frontend/src/domain/<模块>.ts`，共享页面不写业务判断。
+- 状态流转由 `workbench-service.ts` 统一落盘，模块级字段校验和动作规则在
+  `frontend/src/domain/<模块>.ts`，共享页面不写业务判断；每条记录的动作名称与回执
+  只追加在自己的 `actionLogs` 上。
+- 巡线报告 → 故障定位的受理边界见 `src/domain/report-intake.ts`：只有「已确认」且命中
+  断缆/衰减/损耗异常的报告才能被故障工作台受理；受理记录带 `来源报告Id` 独立新增，
+  与同内部编号的原故障互不覆写；重复受理与补齐幂等。
 - 想回到初始数据：清掉浏览器里 `fiber-patrol-desk:entries` 这一项，或调用 `resetModule(模块)`。
+
+## 核验
+
+```bash
+cd frontend
+npm ci
+npm run typecheck   # 类型检查
+npm test            # Vitest 领域与受理边界单测
+npm run build       # 生产构建（按路由产出独立 chunk）
+npm run e2e         # 生产构建 + 系统 Chromium 的端到端核验（需先 build）
+```

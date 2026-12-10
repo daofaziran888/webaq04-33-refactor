@@ -57,3 +57,8 @@ export function resetRows(key: string): EntryRow[] {
 export function storageKey(): string {
   return STORAGE_KEY
 }
+
+/** 测试支撑：清掉内存缓存，下次读取重新从 localStorage/种子数据装载。 */
+export function resetCache(): void {
+  cache = null
+}

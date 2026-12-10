@@ -1,11 +1,21 @@
 /** 工作台的记录、分页结果与操作回执。 */
 
+export type ActionLogEntry = {
+  module: string
+  rowId: number
+  action: string
+  target: string
+  message: string
+  at: string
+}
+
 export type EntryRow = {
   id: number
   status: string
   pending: boolean
   abnormal: boolean
-  [field: string]: string | number | boolean
+  actionLogs?: ActionLogEntry[]
+  [field: string]: string | number | boolean | ActionLogEntry[] | undefined
 }
 
 export type ModuleMeta = {
@@ -28,9 +38,17 @@ export type PageResult = {
   size: number
 }
 
+export type FaultIntakeRef = {
+  id: number
+  code: string
+  internalNumber: string
+  sourceReportId: number
+}
+
 export type ActionResult = {
   ok: boolean
   message: string
+  intake?: FaultIntakeRef
 }
 
 export type OverviewResult = {
